@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>门店利润管理系统</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
+    <!-- LeanCloud SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/leancloud-storage@4.15.2/dist/av-min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            font-family: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #fff;
+            padding: 20px;
+        }
+        
+        .container { max-width: 1200px; margin: 0 auto; }
+        
+        .message {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 1000;
+            animation: slideDown 0.3s ease;
+            display: none;
+            max-width: 90%;
+            text-align: center;
+        }
+        .message.success { background: linear-gradient(135deg, #00b894, #00cec9); }
+        .message.error { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .message.show { display: block; }
+        
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .card {
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        .input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            background: rgba(255,255,255,0.05);
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s;
+        }
+        .input:focus {
+            border-color: #00b894;
+            box-shadow: 0 0 0 3px rgba(0,184,148,0.2);
+        }
+        .input::placeholder { color: rgba(255,255,255,0.4); }
+        .input:disabled { opacity: 0.6; cursor: not-allowed; }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-primary {
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            color: #fff;
+        }
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0,184,148,0.4);
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,0.2); }
+        .btn-warning {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            color: #fff;
+        }
+        .btn-link {
+            background: none;
+            border: none;
+            color: #00b894;
+            padding: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        .btn-link:hover { color: #00cec9; }
+        
+        .stat-card {
+            background: linear-gradient(135deg, rgba(0,184,148,0.2), rgba(0,206,201,0.1));
+            border: 1px solid rgba(0,184,148,0.3);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+        .stat-card.negative {
+            background: linear-gradient(135deg, rgba(231,76,60,0.2), rgba(192,57,43,0.1));
+            border-color: rgba(231,76,60,0.3);
+        }
+        .stat-card .label { font-size: 14px; color: rgba(255,255,255,0.6); }
+        .stat-card .value { font-size: 24px; font-weight: bold; margin-top: 8px; }
+        
+        .table-wrapper { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            font-size: 14px;
+        }
+        .table th { color: rgba(255,255,255,0.6); font-weight: 500; }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .badge-active { background: rgba(0,184,148,0.2); color: #00b894; }
+        .badge-corrected { background: rgba(243,156,18,0.2); color: #f39c12; }
+        
+        .form-group { margin-bottom: 16px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: rgba(255,255,255,0.7);
+            font-size: 14px;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+        }
+        .cost-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 12px;
+        }
+        .cost-item {
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+        .cost-item .label { font-size: 12px; color: rgba(255,255,255,0.5); }
+        .cost-item .value { font-size: 16px; font-weight: bold; margin-top: 4px; }
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal {
+            background: #1a1a2e;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 80vh;
+            overflow-y: auto;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .header h2 { margin: 0; }
+        .header p { margin: 5px 0 0; color: rgba(255,255,255,0.5); font-size: 14px; }
+        
+        .title-gradient {
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .filters {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .filter-item label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: rgba(255,255,255,0.6);
+        }
+        .filter-item .input { width: 180px; }
+        .filter-item select.input { width: 200px; }
+        
+        .btn-correct {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: none;
+            background: rgba(243,156,18,0.2);
+            color: #f39c12;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .btn-correct:hover { background: rgba(243,156,18,0.3); }
+        
+        .profit-positive { color: #00b894; }
+        .profit-negative { color: #e74c3c; }
+        
+        .hidden { display: none !important; }
+        
+        .auth-container { max-width: 400px; margin: 60px auto; }
+        .auth-container h1 { text-align: center; margin-bottom: 8px; }
+        .auth-container .subtitle {
+            text-align: center;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 30px;
+        }
+        
+        .correction-history {
+            margin-top: 20px;
+            padding: 12px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+        }
+        .correction-history h4 { margin: 0 0 10px; font-size: 14px; color: rgba(255,255,255,0.7); }
+        .correction-item {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .hint { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 16px; }
+        .empty-state { text-align: center; color: rgba(255,255,255,0.4); padding: 40px; }
+        
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            flex-direction: column;
+        }
+        .loading-icon { font-size: 40px; margin-bottom: 20px; }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .db-status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            background: rgba(0,184,148,0.2);
+            color: #00b894;
+            border: 1px solid rgba(0,184,148,0.3);
+        }
+        .db-status.offline {
+            background: rgba(231,76,60,0.2);
+            color: #e74c3c;
+            border-color: rgba(231,76,60,0.3);
+        }
+        
+        .link-group {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+        }
+        
+        .reset-steps {
+            background: rgba(0,184,148,0.1);
+            border: 1px solid rgba(0,184,148,0.2);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 13px;
+        }
+        .reset-steps p {
+            margin-bottom: 8px;
+            color: rgba(255,255,255,0.7);
+        }
+    </style>
+</head>
+<body>
+    <!-- 数据库状态 -->
+    <div id="db-status" class="db-status">☁️ 云端已连接</div>
+    
+    <!-- 消息提示 -->
+    <div id="message" class="message"></div>
+    
+    <!-- 加载页面 -->
+    <div id="page-loading" class="loading">
+        <div class="loading-icon">📊</div>
+        <div><span class="spinner"></span>正在连接云端数据库...</div>
+    </div>
+    
+    <div class="container">
+        <!-- 登录页面 -->
+        <div id="page-login" class="auth-container hidden">
+            <div class="card">
+                <h1 class="title-gradient">📊 门店利润管理</h1>
+                <p class="subtitle">智能记账 · 轻松管理</p>
+                
+                <div class="form-group">
+                    <label>手机号</label>
+                    <input type="tel" id="login-phone" class="input" placeholder="请输入手机号" maxlength="11">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="login-password" class="input" placeholder="请输入密码">
+                </div>
+                <button id="btn-login" class="btn btn-primary" style="margin-top: 10px;" onclick="handleLogin()">登 录</button>
+                
+                <div class="link-group">
+                    <button class="btn-link" onclick="showPage('forgotPassword')">忘记密码？</button>
+                    <button class="btn-link" onclick="showPage('register')">新用户注册</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 忘记密码页面 -->
+        <div id="page-forgotPassword" class="auth-container hidden">
+            <div class="card">
+                <h2 style="text-align: center; margin-bottom: 20px;">🔐 重置密码</h2>
+                
+                <div class="reset-steps">
+                    <p>📱 步骤1：输入您注册时的手机号</p>
+                    <p>🔑 步骤2：设置新密码</p>
+                    <p>✅ 步骤3：确认重置</p>
+                </div>
+                
+                <div class="form-group">
+                    <label>手机号</label>
+                    <input type="tel" id="reset-phone" class="input" placeholder="请输入注册时的手机号" maxlength="11">
+                </div>
+                <div class="form-group">
+                    <label>新密码</label>
+                    <input type="password" id="reset-password" class="input" placeholder="请设置新密码（至少6位）">
+                </div>
+                <div class="form-group">
+                    <label>确认新密码</label>
+                    <input type="password" id="reset-confirm" class="input" placeholder="请再次输入新密码">
+                </div>
+                <button id="btn-reset" class="btn btn-primary" style="margin-top: 10px;" onclick="handleResetPassword()">重置密码</button>
+                
+                <div style="margin-top: 20px; text-align: center;">
+                    <button class="btn btn-secondary" onclick="showPage('login')">返回登录</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 注册页面 -->
+        <div id="page-register" class="auth-container hidden">
+            <div class="card">
+                <h2 style="text-align: center; margin-bottom: 30px;">📝 新用户注册</h2>
+                
+                <div class="form-group">
+                    <label>手机号</label>
+                    <input type="tel" id="register-phone" class="input" placeholder="请输入11位手机号" maxlength="11">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="register-password" class="input" placeholder="请设置密码（至少6位）">
+                </div>
+                <div class="form-group">
+                    <label>确认密码</label>
+                    <input type="password" id="register-confirm" class="input" placeholder="请再次输入密码">
+                </div>
+                <button id="btn-register" class="btn btn-primary" style="margin-top: 10px;" onclick="handleRegister()">注 册</button>
+                
+                <div style="margin-top: 20px; text-align: center;">
+                    <button class="btn btn-secondary" onclick="showPage('login')">返回登录</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 绑定门店页面 -->
+        <div id="page-bindStore" class="auth-container hidden">
+            <div class="card">
+                <h2 style="text-align: center; margin-bottom: 30px;">🏪 绑定您的门店</h2>
+                
+                <div class="form-group">
+                    <label>门店名称</label>
+                    <input type="text" id="store-name" class="input" placeholder="请输入门店名称">
+                </div>
+                <button id="btn-bindStore" class="btn btn-primary" style="margin-top: 10px;" onclick="handleBindStore()">确认绑定</button>
+            </div>
+        </div>
+        
+        <!-- 门店仪表板 -->
+        <div id="page-dashboard" class="hidden">
+            <div class="header">
+                <div>
+                    <h2>🏪 <span id="dashboard-store-name"></span></h2>
+                    <p id="dashboard-phone"></p>
+                </div>
+                <button class="btn btn-secondary" style="width: auto; padding: 10px 20px;" onclick="handleLogout()">退出登录</button>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top: 0; margin-bottom: 16px;">📈 本月概览（<span id="stats-month"></span>）</h3>
+                <div style="margin-bottom: 16px;">
+                    <input type="month" id="filter-month" class="input" style="max-width: 200px;" onchange="updateDashboard()">
+                </div>
+                <div id="month-stats" class="stats-grid"></div>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top: 0; margin-bottom: 16px;">💰 成本分类（<span id="cost-month"></span>）</h3>
+                <div id="cost-breakdown" class="cost-grid"></div>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top: 0; margin-bottom: 16px;">➕ 添加今日记录</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>日期</label>
+                        <input type="date" id="record-date" class="input">
+                    </div>
+                    <div class="form-group">
+                        <label>营业额 *</label>
+                        <input type="number" id="record-revenue" class="input" placeholder="请输入营业额" step="0.01">
+                    </div>
+                </div>
+                
+                <h4 style="margin: 20px 0 16px; color: rgba(255,255,255,0.7);">成本明细（选填）</h4>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>房租</label>
+                        <input type="number" id="record-rent" class="input" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>员工工资</label>
+                        <input type="number" id="record-salary" class="input" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>水电费</label>
+                        <input type="number" id="record-utilities" class="input" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>原材料/进货</label>
+                        <input type="number" id="record-materials" class="input" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>营销推广</label>
+                        <input type="number" id="record-marketing" class="input" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>维修保养</label>
+                        <input type="number" id="record-maintenance" class="input" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>其他支出</label>
+                        <input type="number" id="record-other" class="input" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>其他支出说明</label>
+                        <input type="text" id="record-otherDesc" class="input" placeholder="选填">
+                    </div>
+                </div>
+                
+                <button id="btn-addRecord" class="btn btn-primary" style="margin-top: 10px;" onclick="handleAddRecord()">保存记录</button>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top: 0; margin-bottom: 16px;">📋 历史记录</h3>
+                <p class="hint">💡 提示：账单不可删除，如记录错误可点击"修正"进行更正，修正历史会被保留</p>
+                <div class="table-wrapper">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>营业额</th>
+                                <th>总成本</th>
+                                <th>利润</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="records-table"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 管理员页面 -->
+        <div id="page-admin" class="hidden">
+            <div class="header">
+                <div>
+                    <h2>🔐 系统管理中心</h2>
+                    <p>数据总览与门店管理</p>
+                </div>
+                <button class="btn btn-secondary" style="width: auto; padding: 10px 20px;" onclick="handleLogout()">退出登录</button>
+            </div>
+            
+            <div class="card">
+                <div class="filters">
+                    <div class="filter-item">
+                        <label>选择月份</label>
+                        <input type="month" id="admin-filter-month" class="input" onchange="updateAdminDashboard()">
+                    </div>
+                    <div class="filter-item">
+                        <label>选择门店</label>
+                        <select id="admin-filter-store" class="input" onchange="updateAdminDashboard()">
+                            <option value="all">全部门店</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top: 0; margin-bottom: 16px;">📊 <span id="admin-stats-month"></span> 总体统计</h3>
+                <div id="admin-stats" class="stats-grid"></div>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top: 0; margin-bottom: 16px;">🏪 门店详情</h3>
+                <div class="table-wrapper">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>门店名称</th>
+                                <th>手机号</th>
+                                <th>注册时间</th>
+                                <th>月营业额</th>
+                                <th>月成本</th>
+                                <th>月利润</th>
+                                <th>记录数</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-stores-table"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top: 0; margin-bottom: 16px;">📝 记录明细</h3>
+                <div class="table-wrapper">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>门店</th>
+                                <th>营业额</th>
+                                <th>总成本</th>
+                                <th>利润</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-records-table"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 修正弹窗 -->
+    <div id="correction-modal" class="modal-overlay hidden" onclick="closeCorrectionModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h3 style="margin-top: 0; margin-bottom: 20px;">✏️ 修正记录</h3>
+            <p id="correction-info" style="font-size: 14px; color: rgba(255,255,255,0.6); margin-bottom: 20px;"></p>
+            
+            <div class="form-group">
+                <label>修正原因（必填）</label>
+                <input type="text" id="correction-reason" class="input" placeholder="请说明修正原因，如：金额录入错误">
+            </div>
+            
+            <div class="form-group">
+                <label>营业额</label>
+                <input type="number" id="correction-revenue" class="input" step="0.01">
+            </div>
+            
+            <div class="modal-grid">
+                <div class="form-group">
+                    <label>房租</label>
+                    <input type="number" id="correction-rent" class="input" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>员工工资</label>
+                    <input type="number" id="correction-salary" class="input" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>水电费</label>
+                    <input type="number" id="correction-utilities" class="input" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>原材料/进货</label>
+                    <input type="number" id="correction-materials" class="input" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>营销推广</label>
+                    <input type="number" id="correction-marketing" class="input" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>维修保养</label>
+                    <input type="number" id="correction-maintenance" class="input" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>其他支出</label>
+                    <input type="number" id="correction-other" class="input" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>其他说明</label>
+                    <input type="text" id="correction-otherDesc" class="input">
+                </div>
+            </div>
+            
+            <div id="correction-history"></div>
+            
+            <div style="display: flex; gap: 12px; margin-top: 20px;">
+                <button id="btn-correction" class="btn btn-warning" onclick="handleCorrection()">确认修正</button>
+                <button class="btn btn-secondary" onclick="closeCorrectionModal()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== LeanCloud 配置 ====================
+        AV.init({
+            appId: "nduTFn6AStV6RwTWQUGT6ype-gzGzoHsz",
+            appKey: "NyDQKuupXs04Lw0YpzUPdmrP",
+            serverURL: "https://ndutfn6a.lc-cn-n1-shared.com"
+        });
+        
+        // 管理员账号
+        const ADMIN_PHONE = '18601783760';
+        const ADMIN_PASSWORD = '123456789';
+        
+        // ==================== 全局变量 ====================
+        let currentUser = null;
+        let currentCorrectionRecord = null;
+        let allUsers = [];
+        let allRecords = [];
+        
+        const costLabels = {
+            rent: '房租',
+            salary: '员工工资',
+            utilities: '水电费',
+            materials: '原材料/进货',
+            marketing: '营销推广',
+            maintenance: '维修保养',
+            other: '其他支出'
+        };
+        
+        // ==================== 初始化 ====================
+        async function init() {
+            try {
+                // 检查并创建管理员账号
+                await ensureAdminExists();
+                
+                document.getElementById('page-loading').classList.add('hidden');
+                showPage('login');
+                
+                // 设置默认日期
+                const today = new Date().toISOString().split('T')[0];
+                const currentMonth = new Date().toISOString().slice(0, 7);
+                document.getElementById('record-date').value = today;
+                document.getElementById('filter-month').value = currentMonth;
+                document.getElementById('admin-filter-month').value = currentMonth;
+                
+                document.getElementById('db-status').textContent = '☁️ 云端已连接';
+                document.getElementById('db-status').classList.remove('offline');
+                
+            } catch (error) {
+                console.error('初始化失败:', error);
+                document.getElementById('db-status').textContent = '❌ 连接失败';
+                document.getElementById('db-status').classList.add('offline');
+                document.getElementById('page-loading').innerHTML = `
+                    <div class="loading-icon">❌</div>
+                    <div style="color: #e74c3c;">连接失败，请刷新重试</div>
+                    <button class="btn btn-primary" style="margin-top: 20px; width: auto; padding: 10px 30px;" onclick="location.reload()">刷新页面</button>
+                `;
+            }
+        }
+        
+        // 确保管理员账号存在
+        async function ensureAdminExists() {
+            const query = new AV.Query('StoreUser');
+            query.equalTo('phone', ADMIN_PHONE);
+            const admin = await query.first();
+            
+            if (!admin) {
+                const AdminUser = AV.Object.extend('StoreUser');
+                const adminUser = new AdminUser();
+                adminUser.set('phone', ADMIN_PHONE);
+                adminUser.set('password', ADMIN_PASSWORD);
+                adminUser.set('storeName', '系统管理中心');
+                adminUser.set('isAdmin', true);
+                await adminUser.save();
+                console.log('管理员账号已创建');
+            }
+        }
+        
+        // ==================== 工具函数 ====================
+        function showMessage(type, text) {
+            const msg = document.getElementById('message');
+            msg.textContent = text;
+            msg.className = 'message ' + type + ' show';
+            setTimeout(() => msg.classList.remove('show'), 3000);
+        }
+        
+        function formatMoney(num) {
+            return new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' }).format(num || 0);
+        }
+        
+        function formatDate(date) {
+            if (!date) return '-';
+            return new Date(date).toLocaleDateString('zh-CN');
+        }
+        
+        function showPage(page) {
+            document.querySelectorAll('[id^="page-"]').forEach(el => el.classList.add('hidden'));
+            const pageEl = document.getElementById('page-' + page);
+            if (pageEl) pageEl.classList.remove('hidden');
+        }
+        
+        function setLoading(btnId, loading) {
+            const btn = document.getElementById(btnId);
+            if (btn) {
+                btn.disabled = loading;
+                if (loading) {
+                    btn.dataset.originalText = btn.textContent;
+                    btn.innerHTML = '<span class="spinner"></span>处理中...';
+                } else {
+                    btn.textContent = btn.dataset.originalText || btn.textContent;
+                }
+            }
+        }
+        
+        // ==================== 忘记密码 ====================
+        async function handleResetPassword() {
+            const phone = document.getElementById('reset-phone').value.trim();
+            const password = document.getElementById('reset-password').value;
+            const confirm = document.getElementById('reset-confirm').value;
+            
+            if (!/^1[3-9]\d{9}$/.test(phone)) {
+                showMessage('error', '请输入正确的11位手机号');
+                return;
+            }
+            if (password.length < 6) {
+                showMessage('error', '密码至少6位');
+                return;
+            }
+            if (password !== confirm) {
+                showMessage('error', '两次密码不一致');
+                return;
+            }
+            
+            setLoading('btn-reset', true);
+            
+            try {
+                // 查找用户
+                const query = new AV.Query('StoreUser');
+                query.equalTo('phone', phone);
+                const user = await query.first();
+                
+                if (!user) {
+                    showMessage('error', '该手机号未注册');
+                    setLoading('btn-reset', false);
+                    return;
+                }
+                
+                // 更新密码
+                user.set('password', password);
+                await user.save();
+                
+                showMessage('success', '密码重置成功！请登录');
+                showPage('login');
+                document.getElementById('login-phone').value = phone;
+                
+            } catch (error) {
+                console.error('重置密码失败:', error);
+                showMessage('error', '重置失败，请重试');
+            }
+            
+            setLoading('btn-reset', false);
+        }
+        
+        // ==================== 用户认证 ====================
+        async function handleLogin() {
+            const phone = document.getElementById('login-phone').value.trim();
+            const password = document.getElementById('login-password').value;
+            
+            if (!phone || !password) {
+                showMessage('error', '请输入手机号和密码');
+                return;
+            }
+            
+            setLoading('btn-login', true);
+            
+            try {
+                const query = new AV.Query('StoreUser');
+                query.equalTo('phone', phone);
+                query.equalTo('password', password);
+                const user = await query.first();
+                
+                if (user) {
+                    currentUser = {
+                        id: user.id,
+                        phone: user.get('phone'),
+                        storeName: user.get('storeName'),
+                        isAdmin: user.get('isAdmin') || false,
+                        createdAt: user.createdAt
+                    };
+                    
+                    if (currentUser.isAdmin) {
+                        showPage('admin');
+                        await updateAdminDashboard();
+                    } else if (!currentUser.storeName) {
+                        showPage('bindStore');
+                    } else {
+                        showPage('dashboard');
+                        await updateDashboard();
+                    }
+                    showMessage('success', '登录成功！');
+                } else {
+                    showMessage('error', '手机号或密码错误');
+                }
+            } catch (error) {
+                console.error('登录失败:', error);
+                showMessage('error', '登录失败，请重试');
+            }
+            
+            setLoading('btn-login', false);
+        }
+        
+        async function handleRegister() {
+            const phone = document.getElementById('register-phone').value.trim();
+            const password = document.getElementById('register-password').value;
+            const confirm = document.getElementById('register-confirm').value;
+            
+            if (!/^1[3-9]\d{9}$/.test(phone)) {
+                showMessage('error', '请输入正确的11位手机号');
+                return;
+            }
+            if (password.length < 6) {
+                showMessage('error', '密码至少6位');
+                return;
+            }
+            if (password !== confirm) {
+                showMessage('error', '两次密码不一致');
+                return;
+            }
+            
+            setLoading('btn-register', true);
+            
+            try {
+                // 检查手机号是否已注册
+                const query = new AV.Query('StoreUser');
+                query.equalTo('phone', phone);
+                const existing = await query.first();
+                
+                if (existing) {
+                    showMessage('error', '该手机号已注册');
+                    setLoading('btn-register', false);
+                    return;
+                }
+                
+                // 创建新用户
+                const StoreUser = AV.Object.extend('StoreUser');
+                const newUser = new StoreUser();
+                newUser.set('phone', phone);
+                newUser.set('password', password);
+                newUser.set('storeName', '');
+                newUser.set('isAdmin', false);
+                await newUser.save();
+                
+                currentUser = {
+                    id: newUser.id,
+                    phone: phone,
+                    storeName: '',
+                    isAdmin: false,
+                    createdAt: newUser.createdAt
+                };
+                
+                showPage('bindStore');
+                showMessage('success', '注册成功！请绑定门店');
+                
+            } catch (error) {
+                console.error('注册失败:', error);
+                showMessage('error', '注册失败，请重试');
+            }
+            
+            setLoading('btn-register', false);
+        }
+        
+        async function handleBindStore() {
+            const storeName = document.getElementById('store-name').value.trim();
+            if (!storeName) {
+                showMessage('error', '请输入门店名称');
+                return;
+            }
+            
+            setLoading('btn-bindStore', true);
+            
+            try {
+                const user = AV.Object.createWithoutData('StoreUser', currentUser.id);
+                user.set('storeName', storeName);
+                await user.save();
+                
+                currentUser.storeName = storeName;
+                showPage('dashboard');
+                await updateDashboard();
+                showMessage('success', '门店绑定成功！');
+                
+            } catch (error) {
+                console.error('绑定失败:', error);
+                showMessage('error', '绑定失败，请重试');
+            }
+            
+            setLoading('btn-bindStore', false);
+        }
+        
+        function handleLogout() {
+            currentUser = null;
+            document.getElementById('login-phone').value = '';
+            document.getElementById('login-password').value = '';
+            showPage('login');
+        }
+        
+        // ==================== 门店仪表板 ====================
+        async function updateDashboard() {
+            if (!currentUser) return;
+            
+            document.getElementById('dashboard-store-name').textContent = currentUser.storeName;
+            document.getElementById('dashboard-phone').textContent = currentUser.phone;
+            
+            const month = document.getElementById('filter-month').value;
+            document.getElementById('stats-month').textContent = month;
+            document.getElementById('cost-month').textContent = month;
+            
+            try {
+                // 获取门店记录
+                const query = new AV.Query('StoreRecord');
+                query.equalTo('phone', currentUser.phone);
+                query.descending('date');
+                query.limit(1000);
+                const records = await query.find();
+                
+                const storeRecords = records.map(r => ({
+                    id: r.id,
+                    date: r.get('date'),
+                    revenue: r.get('revenue') || 0,
+                    costs: r.get('costs') || {},
+                    totalCost: r.get('totalCost') || 0,
+                    profit: r.get('profit') || 0,
+                    status: r.get('status') || 'active',
+                    corrections: r.get('corrections') || [],
+                    otherDesc: r.get('otherDesc') || ''
+                }));
+                
+                const stats = getMonthStats(storeRecords, month);
+                
+                // 月度统计
+                document.getElementById('month-stats').innerHTML = `
+                    <div class="stat-card">
+                        <div class="label">总营业额</div>
+                        <div class="value">${formatMoney(stats.totalRevenue)}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">总成本</div>
+                        <div class="value">${formatMoney(stats.totalCost)}</div>
+                    </div>
+                    <div class="stat-card ${stats.totalProfit < 0 ? 'negative' : ''}">
+                        <div class="label">总利润</div>
+                        <div class="value ${stats.totalProfit >= 0 ? 'profit-positive' : 'profit-negative'}">${formatMoney(stats.totalProfit)}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">记录天数</div>
+                        <div class="value">${stats.count} 天</div>
+                    </div>
+                `;
+                
+                // 成本分类
+                document.getElementById('cost-breakdown').innerHTML = Object.entries(costLabels).map(([key, label]) => `
+                    <div class="cost-item">
+                        <div class="label">${label}</div>
+                        <div class="value">${formatMoney(stats.costBreakdown[key])}</div>
+                    </div>
+                `).join('');
+                
+                // 历史记录
+                if (storeRecords.length === 0) {
+                    document.getElementById('records-table').innerHTML = '<tr><td colspan="6" class="empty-state">暂无记录，请添加今日数据</td></tr>';
+                } else {
+                    document.getElementById('records-table').innerHTML = storeRecords.map(record => `
+                        <tr>
+                            <td>${formatDate(record.date)}</td>
+                            <td>${formatMoney(record.revenue)}</td>
+                            <td>${formatMoney(record.totalCost)}</td>
+                            <td class="${record.profit >= 0 ? 'profit-positive' : 'profit-negative'}">${formatMoney(record.profit)}</td>
+                            <td>
+                                <span class="badge ${record.status === 'corrected' ? 'badge-corrected' : 'badge-active'}">
+                                    ${record.status === 'corrected' ? '已修正' : '正常'}
+                                </span>
+                                ${record.corrections.length > 0 ? '<span style="font-size:12px;color:rgba(255,255,255,0.5);margin-left:8px;">(' + record.corrections.length + '次)</span>' : ''}
+                            </td>
+                            <td>
+                                <button class="btn-correct" onclick="openCorrectionModal('${record.id}')">修正</button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+                
+            } catch (error) {
+                console.error('获取数据失败:', error);
+                showMessage('error', '获取数据失败，请刷新重试');
+            }
+        }
+        
+        function getMonthStats(records, month) {
+            const monthRecords = records.filter(r => r.date && r.date.startsWith(month));
+            const totalRevenue = monthRecords.reduce((sum, r) => sum + (r.revenue || 0), 0);
+            const totalCost = monthRecords.reduce((sum, r) => sum + (r.totalCost || 0), 0);
+            const totalProfit = monthRecords.reduce((sum, r) => sum + (r.profit || 0), 0);
+            
+            const costBreakdown = {
+                rent: monthRecords.reduce((sum, r) => sum + (r.costs?.rent || 0), 0),
+                salary: monthRecords.reduce((sum, r) => sum + (r.costs?.salary || 0), 0),
+                utilities: monthRecords.reduce((sum, r) => sum + (r.costs?.utilities || 0), 0),
+                materials: monthRecords.reduce((sum, r) => sum + (r.costs?.materials || 0), 0),
+                marketing: monthRecords.reduce((sum, r) => sum + (r.costs?.marketing || 0), 0),
+                maintenance: monthRecords.reduce((sum, r) => sum + (r.costs?.maintenance || 0), 0),
+                other: monthRecords.reduce((sum, r) => sum + (r.costs?.other || 0), 0)
+            };
+            
+            return { totalRevenue, totalCost, totalProfit, costBreakdown, count: monthRecords.length };
+        }
+        
+        // ==================== 添加记录 ====================
+        async function handleAddRecord() {
+            const revenue = parseFloat(document.getElementById('record-revenue').value);
+            if (!revenue && revenue !== 0) {
+                showMessage('error', '请输入营业额');
+                return;
+            }
+            
+            setLoading('btn-addRecord', true);
+            
+            try {
+                const costs = {
+                    rent: parseFloat(document.getElementById('record-rent').value) || 0,
+                    salary: parseFloat(document.getElementById('record-salary').value) || 0,
+                    utilities: parseFloat(document.getElementById('record-utilities').value) || 0,
+                    materials: parseFloat(document.getElementById('record-materials').value) || 0,
+                    marketing: parseFloat(document.getElementById('record-marketing').value) || 0,
+                    maintenance: parseFloat(document.getElementById('record-maintenance').value) || 0,
+                    other: parseFloat(document.getElementById('record-other').value) || 0
+                };
+                const totalCost = Object.values(costs).reduce((a, b) => a + b, 0);
+                const profit = revenue - totalCost;
+                
+                const StoreRecord = AV.Object.extend('StoreRecord');
+                const record = new StoreRecord();
+                record.set('phone', currentUser.phone);
+                record.set('storeName', currentUser.storeName);
+                record.set('date', document.getElementById('record-date').value);
+                record.set('revenue', revenue);
+                record.set('costs', costs);
+                record.set('otherDesc', document.getElementById('record-otherDesc').value);
+                record.set('totalCost', totalCost);
+                record.set('profit', profit);
+                record.set('status', 'active');
+                record.set('corrections', []);
+                await record.save();
+                
+                // 清空表单
+                document.getElementById('record-revenue').value = '';
+                document.getElementById('record-rent').value = '';
+                document.getElementById('record-salary').value = '';
+                document.getElementById('record-utilities').value = '';
+                document.getElementById('record-materials').value = '';
+                document.getElementById('record-marketing').value = '';
+                document.getElementById('record-maintenance').value = '';
+                document.getElementById('record-other').value = '';
+                document.getElementById('record-otherDesc').value = '';
+                
+                await updateDashboard();
+                showMessage('success', '记录添加成功！');
+                
+            } catch (error) {
+                console.error('添加记录失败:', error);
+                showMessage('error', '添加失败，请重试');
+            }
+            
+            setLoading('btn-addRecord', false);
+        }
+        
+        // ==================== 修正记录 ====================
+        async function openCorrectionModal(recordId) {
+            try {
+                const query = new AV.Query('StoreRecord');
+                const record = await query.get(recordId);
+                
+                if (!record) {
+                    showMessage('error', '记录不存在');
+                    return;
+                }
+                
+                currentCorrectionRecord = record;
+                
+                document.getElementById('correction-info').innerHTML = `原记录日期：${formatDate(record.get('date'))}<br>修正后的数据将覆盖原数据，但修正历史会被保留`;
+                document.getElementById('correction-reason').value = '';
+                document.getElementById('correction-revenue').value = record.get('revenue') || 0;
+                
+                const costs = record.get('costs') || {};
+                document.getElementById('correction-rent').value = costs.rent || 0;
+                document.getElementById('correction-salary').value = costs.salary || 0;
+                document.getElementById('correction-utilities').value = costs.utilities || 0;
+                document.getElementById('correction-materials').value = costs.materials || 0;
+                document.getElementById('correction-marketing').value = costs.marketing || 0;
+                document.getElementById('correction-maintenance').value = costs.maintenance || 0;
+                document.getElementById('correction-other').value = costs.other || 0;
+                document.getElementById('correction-otherDesc').value = record.get('otherDesc') || '';
+                
+                // 显示修正历史
+                const corrections = record.get('corrections') || [];
+                if (corrections.length > 0) {
+                    document.getElementById('correction-history').innerHTML = `
+                        <div class="correction-history">
+                            <h4>历史修正记录</h4>
+                            ${corrections.map(c => `
+                                <div class="correction-item">
+                                    <div>时间：${new Date(c.timestamp).toLocaleString('zh-CN')}</div>
+                                    <div>原因：${c.reason}</div>
+                                    <div>原利润：${formatMoney(c.oldData?.profit)} → 新利润：${formatMoney(c.newData?.profit)}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                } else {
+                    document.getElementById('correction-history').innerHTML = '';
+                }
+                
+                document.getElementById('correction-modal').classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('获取记录失败:', error);
+                showMessage('error', '获取记录失败');
+            }
+        }
+        
+        function closeCorrectionModal(event) {
+            if (event && event.target !== event.currentTarget) return;
+            document.getElementById('correction-modal').classList.add('hidden');
+            currentCorrectionRecord = null;
+        }
+        
+        async function handleCorrection() {
+            const reason = document.getElementById('correction-reason').value.trim();
+            if (!reason) {
+                showMessage('error', '请填写修正原因');
+                return;
+            }
+            
+            if (!currentCorrectionRecord) return;
+            
+            setLoading('btn-correction', true);
+            
+            try {
+                const costs = {
+                    rent: parseFloat(document.getElementById('correction-rent').value) || 0,
+                    salary: parseFloat(document.getElementById('correction-salary').value) || 0,
+                    utilities: parseFloat(document.getElementById('correction-utilities').value) || 0,
+                    materials: parseFloat(document.getElementById('correction-materials').value) || 0,
+                    marketing: parseFloat(document.getElementById('correction-marketing').value) || 0,
+                    maintenance: parseFloat(document.getElementById('correction-maintenance').value) || 0,
+                    other: parseFloat(document.getElementById('correction-other').value) || 0
+                };
+                const totalCost = Object.values(costs).reduce((a, b) => a + b, 0);
+                const revenue = parseFloat(document.getElementById('correction-revenue').value) || 0;
+                const profit = revenue - totalCost;
+                
+                const oldCorrections = currentCorrectionRecord.get('corrections') || [];
+                const newCorrection = {
+                    timestamp: new Date().toISOString(),
+                    reason: reason,
+                    oldData: {
+                        revenue: currentCorrectionRecord.get('revenue'),
+                        costs: currentCorrectionRecord.get('costs'),
+                        totalCost: currentCorrectionRecord.get('totalCost'),
+                        profit: currentCorrectionRecord.get('profit')
+                    },
+                    newData: { revenue, costs, totalCost, profit }
+                };
+                
+                currentCorrectionRecord.set('revenue', revenue);
+                currentCorrectionRecord.set('costs', costs);
+                currentCorrectionRecord.set('totalCost', totalCost);
+                currentCorrectionRecord.set('profit', profit);
+                currentCorrectionRecord.set('otherDesc', document.getElementById('correction-otherDesc').value);
+                currentCorrectionRecord.set('status', 'corrected');
+                currentCorrectionRecord.set('corrections', [...oldCorrections, newCorrection]);
+                await currentCorrectionRecord.save();
+                
+                closeCorrectionModal();
+                await updateDashboard();
+                showMessage('success', '记录已修正，修正历史已保存');
+                
+            } catch (error) {
+                console.error('修正失败:', error);
+                showMessage('error', '修正失败，请重试');
+            }
+            
+            setLoading('btn-correction', false);
+        }
+        
+        // ==================== 管理员面板 ====================
+        async function updateAdminDashboard() {
+            const month = document.getElementById('admin-filter-month').value;
+            const storeFilter = document.getElementById('admin-filter-store').value;
+            
+            document.getElementById('admin-stats-month').textContent = month;
+            
+            try {
+                // 获取所有门店用户
+                const userQuery = new AV.Query('StoreUser');
+                userQuery.notEqualTo('isAdmin', true);
+                userQuery.exists('storeName');
+                userQuery.notEqualTo('storeName', '');
+                userQuery.limit(1000);
+                const users = await userQuery.find();
+                
+                allUsers = users.map(u => ({
+                    id: u.id,
+                    phone: u.get('phone'),
+                    storeName: u.get('storeName'),
+                    createdAt: u.createdAt
+                }));
+                
+                // 更新门店下拉列表
+                const storeSelect = document.getElementById('admin-filter-store');
+                const currentValue = storeSelect.value;
+                storeSelect.innerHTML = '<option value="all">全部门店</option>' + 
+                    allUsers.map(u => `<option value="${u.phone}">${u.storeName}</option>`).join('');
+                storeSelect.value = currentValue || 'all';
+                
+                // 获取所有记录
+                const recordQuery = new AV.Query('StoreRecord');
+                recordQuery.limit(1000);
+                const records = await recordQuery.find();
+                
+                allRecords = records.map(r => ({
+                    id: r.id,
+                    phone: r.get('phone'),
+                    storeName: r.get('storeName'),
+                    date: r.get('date'),
+                    revenue: r.get('revenue') || 0,
+                    costs: r.get('costs') || {},
+                    totalCost: r.get('totalCost') || 0,
+                    profit: r.get('profit') || 0,
+                    status: r.get('status') || 'active'
+                }));
+                
+                // 筛选门店
+                const filteredUsers = storeFilter === 'all' ? allUsers : allUsers.filter(u => u.phone === storeFilter);
+                
+                // 计算统计
+                let totalRevenue = 0, totalCost = 0, totalProfit = 0;
+                const storeStats = filteredUsers.map(store => {
+                    const storeRecords = allRecords.filter(r => r.phone === store.phone);
+                    const stats = getMonthStats(storeRecords, month);
+                    totalRevenue += stats.totalRevenue;
+                    totalCost += stats.totalCost;
+                    totalProfit += stats.totalProfit;
+                    return { ...store, ...stats };
+                });
+                
+                // 总体统计
+                document.getElementById('admin-stats').innerHTML = `
+                    <div class="stat-card">
+                        <div class="label">门店总数</div>
+                        <div class="value">${filteredUsers.length}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">总营业额</div>
+                        <div class="value">${formatMoney(totalRevenue)}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">总成本</div>
+                        <div class="value">${formatMoney(totalCost)}</div>
+                    </div>
+                    <div class="stat-card ${totalProfit < 0 ? 'negative' : ''}">
+                        <div class="label">总利润</div>
+                        <div class="value ${totalProfit >= 0 ? 'profit-positive' : 'profit-negative'}">${formatMoney(totalProfit)}</div>
+                    </div>
+                `;
+                
+                // 门店详情表格
+                if (storeStats.length === 0) {
+                    document.getElementById('admin-stores-table').innerHTML = '<tr><td colspan="7" class="empty-state">暂无注册门店</td></tr>';
+                } else {
+                    document.getElementById('admin-stores-table').innerHTML = storeStats.map(store => `
+                        <tr>
+                            <td style="font-weight: bold;">${store.storeName}</td>
+                            <td>${store.phone}</td>
+                            <td>${formatDate(store.createdAt)}</td>
+                            <td>${formatMoney(store.totalRevenue)}</td>
+                            <td>${formatMoney(store.totalCost)}</td>
+                            <td class="${store.totalProfit >= 0 ? 'profit-positive' : 'profit-negative'}" style="font-weight: bold;">${formatMoney(store.totalProfit)}</td>
+                            <td>${store.count}</td>
+                        </tr>
+                    `).join('');
+                }
+                
+                // 记录明细
+                const filteredRecords = allRecords
+                    .filter(r => {
+                        const matchStore = storeFilter === 'all' || r.phone === storeFilter;
+                        const matchMonth = r.date && r.date.startsWith(month);
+                        return matchStore && matchMonth;
+                    })
+                    .sort((a, b) => new Date(b.date) - new Date(a.date));
+                
+                if (filteredRecords.length === 0) {
+                    document.getElementById('admin-records-table').innerHTML = '<tr><td colspan="6" class="empty-state">该月份暂无记录</td></tr>';
+                } else {
+                    document.getElementById('admin-records-table').innerHTML = filteredRecords.map(record => `
+                        <tr>
+                            <td>${formatDate(record.date)}</td>
+                            <td>${record.storeName}</td>
+                            <td>${formatMoney(record.revenue)}</td>
+                            <td>${formatMoney(record.totalCost)}</td>
+                            <td class="${record.profit >= 0 ? 'profit-positive' : 'profit-negative'}">${formatMoney(record.profit)}</td>
+                            <td>
+                                <span class="badge ${record.status === 'corrected' ? 'badge-corrected' : 'badge-active'}">
+                                    ${record.status === 'corrected' ? '已修正' : '正常'}
+                                </span>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+                
+            } catch (error) {
+                console.error('获取管理员数据失败:', error);
+                showMessage('error', '获取数据失败，请刷新重试');
+            }
+        }
+        
+        // ==================== 回车键 ====================
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const loginPage = document.getElementById('page-login');
+                const registerPage = document.getElementById('page-register');
+                const forgotPage = document.getElementById('page-forgotPassword');
+                if (!loginPage.classList.contains('hidden')) {
+                    handleLogin();
+                } else if (!registerPage.classList.contains('hidden')) {
+                    handleRegister();
+                } else if (!forgotPage.classList.contains('hidden')) {
+                    handleResetPassword();
+                }
+            }
+        });
+        
+        // ==================== 启动 ====================
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
